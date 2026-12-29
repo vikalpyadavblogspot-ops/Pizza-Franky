@@ -875,6 +875,15 @@
 
     <!-- Drawer Body -->
     <div class="flex-1 overflow-y-auto p-5 space-y-4">
+      <!-- Staff Multi-Table Quick Order Banner -->
+      <div id="cart-staff-mode-banner" class="hidden rounded-2xl p-3.5 border border-indigo-400/45 bg-indigo-500/15 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-black uppercase tracking-wider text-indigo-300">👨‍🍳 Staff Multi-Table Mode</span>
+          <button id="cancel-staff-edit-btn" type="button" class="hidden px-2 py-0.5 rounded-lg bg-red-500/20 text-red-300 text-[11px] font-bold">Cancel Edit</button>
+        </div>
+        <p id="cart-staff-mode-msg" class="text-xs text-zinc-200 leading-snug">Koi bhi Table chunein aur order lagayein — save hote hi cart agle table ke liye automatically clear ho jayega.</p>
+      </div>
+
       <!-- Active Live Order Status Banner -->
       <div id="cart-active-order-banner" class="hidden rounded-2xl p-4 border space-y-2">
         <div class="flex items-center justify-between gap-2">
@@ -1097,7 +1106,7 @@
         <!-- Dashboard Tabs -->
         <div class="px-4 sm:px-5 pt-3 border-b border-white/10 flex items-center gap-2 overflow-x-auto no-scrollbar">
           <button id="staff-tab-live" type="button" data-staff-tab="live" class="staff-tab-btn px-4 py-2.5 rounded-t-xl text-sm font-black bg-amber-400 text-zinc-950 shrink-0">Live Orders (<span id="staff-live-count">0</span>)</button>
-          <button id="staff-tab-completed" type="button" data-staff-tab="completed" class="staff-tab-btn px-4 py-2.5 rounded-t-xl text-sm font-bold text-zinc-300 hover:text-white bg-white/5 shrink-0">Completed (<span id="staff-done-count">0</span>)</button>
+          <button id="staff-tab-completed" type="button" data-staff-tab="completed" class="staff-tab-btn px-4 py-2.5 rounded-t-xl text-sm font-bold text-zinc-300 hover:text-white bg-white/5 shrink-0">Order History (<span id="staff-done-count">0</span>)</button>
           <button id="staff-tab-qr" type="button" data-staff-tab="qr" class="staff-tab-btn px-4 py-2.5 rounded-t-xl text-sm font-bold text-zinc-300 hover:text-white bg-white/5 shrink-0 flex items-center gap-1.5">
             <i data-lucide="qr-code" class="w-4 h-4"></i> Table QR Codes
           </button>
@@ -1318,6 +1327,7 @@
       shownAcceptedId: '',
       staffUser: null,
       staffConfig: null,
+      editingStaffOrderId: null,
       staffTab: 'live',
       staffOrders: [],
       seenOrderVersions: {},
@@ -1361,6 +1371,7 @@
     }
 
     function getLockedMinQty(key) {
+      if (state.staffUser) return 0;
       if (!state.activeOrder || state.activeOrder.status !== 'accepted') return 0;
       const map = state.activeOrder.acceptedItems || {};
       return Number(map[key] || 0);
@@ -1932,11 +1943,13 @@
     });
 
     document.getElementById('clear-cart-btn').addEventListener('click', () => {
-      if (state.activeOrder && state.activeOrder.status === 'accepted') {
+      if (!state.staffUser && state.activeOrder && state.activeOrder.status === 'accepted') {
         showToast('Accepted order clear nahi kar sakte — aap naye items add kar sakte hain!');
         return;
       }
       state.cart = [];
+      state.editingStaffOrderId = null;
+      if (state.staffUser) setSelectedTable('', true);
       saveCart();
       renderAllCartUI();
       renderMenu(false);
@@ -2023,11 +2036,21 @@
     document.getElementById('table-selector-group').addEventListener('click', (e) => {
       const btn = e.target.closest('.table-pick-btn');
       if (!btn) return;
-      if (state.activeOrder && state.activeOrder.status === 'accepted' && btn.dataset.table !== state.activeOrder.table) {
+      if (!state.staffUser && state.activeOrder && state.activeOrder.status === 'accepted' && btn.dataset.table !== state.activeOrder.table) {
         showToast(`Order ${state.activeOrder.table} ke liye accept ho chuka hai`);
         return;
       }
       setSelectedTable(btn.dataset.table);
+    });
+
+    document.getElementById('cancel-staff-edit-btn').addEventListener('click', () => {
+      state.editingStaffOrderId = null;
+      state.cart = [];
+      setSelectedTable('', true);
+      saveCart();
+      renderAllCartUI();
+      renderMenu(false);
+      showToast('Edit cancelled — ready for new table order');
     });
 
     function renderLiveOrderUI() {
@@ -2046,6 +2069,30 @@
 
       const { count } = getCartTotals();
       billMeta.textContent = `${count} ${count === 1 ? 'item' : 'items'}${state.selectedTable ? ' • ' + state.selectedTable : ''}`;
+
+      const staffBanner = document.getElementById('cart-staff-mode-banner');
+      const staffMsg = document.getElementById('cart-staff-mode-msg');
+      const cancelEditBtn = document.getElementById('cancel-staff-edit-btn');
+
+      if (state.staffUser) {
+        bar.classList.add('hidden');
+        banner.classList.add('hidden');
+        staffBanner.classList.remove('hidden');
+        if (state.editingStaffOrderId) {
+          cancelEditBtn.classList.remove('hidden');
+          staffMsg.textContent = `Order #${state.editingStaffOrderId} (${state.selectedTable || 'Table'}) mein naye items add kar rahe hain.`;
+          placeLabel.textContent = `Add Items to #${state.editingStaffOrderId} (${state.selectedTable || 'Table'})`;
+        } else {
+          cancelEditBtn.classList.add('hidden');
+          staffMsg.textContent = `Logged in as ${state.staffUser.name} — koi bhi Table chunein aur order save karein. Save hote hi cart agle table ke liye reset ho jayega!`;
+          placeLabel.textContent = state.selectedTable
+            ? `Save ${state.selectedTable} Order (Staff)`
+            : 'Select Table & Save Staff Order';
+        }
+        return;
+      }
+
+      staffBanner.classList.add('hidden');
 
       if (!state.activeOrder) {
         bar.classList.add('hidden');
@@ -2119,6 +2166,121 @@
     document.getElementById('live-order-bar-btn').addEventListener('click', openCart);
 
     async function submitLiveOrder() {
+      // ===== STAFF / ADMIN MULTI-TABLE ORDER FLOW =====
+      if (state.staffUser) {
+        if (state.cart.length === 0) {
+          showToast('Pehle menu se kam se kam 1 item add karein');
+          return;
+        }
+        if (!state.selectedTable) {
+          showToast('Please select Table No. or Packing first!');
+          const grp = document.getElementById('table-selector-group');
+          grp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        const btn = document.getElementById('place-live-order-btn');
+        const labelEl = document.getElementById('place-live-order-label');
+        btn.disabled = true;
+        labelEl.textContent = 'Saving Staff Order...';
+
+        const now = Date.now();
+        const custName = document.getElementById('cust-name').value.trim() || 'Walk-in Guest';
+        const custPhone = document.getElementById('cust-phone').value.trim();
+        const custNote = document.getElementById('cust-address').value.trim();
+        const chosenTable = state.selectedTable;
+
+        try {
+          let payload = null;
+          let targetId = '';
+
+          if (state.editingStaffOrderId) {
+            // Merge newly selected items into existing live order
+            targetId = state.editingStaffOrderId;
+            const existingOrd = state.staffOrders.find((o) => o.id === targetId);
+            const mergedMap = {};
+            const baseItems = existingOrd && existingOrd.items ? existingOrd.items : [];
+            baseItems.forEach((it) => { mergedMap[it.key] = { ...it }; });
+            const addedLabels = [];
+            state.cart.forEach((c) => {
+              if (mergedMap[c.key]) mergedMap[c.key].qty += c.qty;
+              else mergedMap[c.key] = { key: c.key, id: c.id, name: c.name, variant: c.variant, price: c.price, qty: c.qty };
+              addedLabels.push(`+${c.qty} ${c.name}`);
+            });
+            const mergedItems = Object.values(mergedMap);
+            const newTotal = mergedItems.reduce((s, i) => s + i.price * i.qty, 0);
+            const lockedMap = {};
+            mergedItems.forEach((i) => { lockedMap[i.key] = i.qty; });
+            payload = {
+              ...(existingOrd || {}),
+              id: targetId,
+              table: (existingOrd && existingOrd.table) || chosenTable,
+              items: mergedItems,
+              total: newTotal,
+              status: (existingOrd && existingOrd.status) || 'accepted',
+              acceptedItems: lockedMap,
+              updatedAt: now,
+              lastEvent: 'items_added',
+              editNote: `Staff (${state.staffUser.name}) added: ${addedLabels.join(', ')}`
+            };
+          } else {
+            // Create brand new staff order (auto-accepted & saved in Firebase Live + History)
+            targetId = 'PF-' + String(Math.floor(1000 + Math.random() * 9000));
+            const { total } = getCartTotals();
+            const itemsList = state.cart.map((c) => ({ key: c.key, id: c.id, name: c.name, variant: c.variant, price: c.price, qty: c.qty }));
+            const lockedMap = {};
+            itemsList.forEach((i) => { lockedMap[i.key] = i.qty; });
+            payload = {
+              id: targetId,
+              table: chosenTable,
+              orderType: chosenTable === 'Packing' ? 'Pickup' : state.orderType,
+              customerName: custName,
+              customerPhone: custPhone,
+              note: custNote,
+              items: itemsList,
+              total: total,
+              status: 'accepted',
+              placedBy: `${state.staffUser.name} (${state.staffUser.role})`,
+              acceptedBy: state.staffUser.name,
+              acceptedAt: now,
+              acceptedItems: lockedMap,
+              createdAt: now,
+              updatedAt: now,
+              lastEvent: 'staff_order',
+              editNote: `Order placed by ${state.staffUser.name} (${state.staffUser.role})`
+            };
+          }
+
+          await fetch(`${FIREBASE_DB_URL}/pizza_franky_live_orders/${targetId}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          // IMMEDIATELY reset cart & table so Admin/Staff can take next table's order right away!
+          state.cart = [];
+          state.activeOrder = null;
+          state.editingStaffOrderId = null;
+          saveActiveOrder();
+          saveCart();
+          setSelectedTable('', true);
+          document.getElementById('cust-name').value = '';
+          document.getElementById('cust-phone').value = '';
+          document.getElementById('cust-address').value = '';
+          renderAllCartUI();
+          renderMenu(false);
+          closeCart();
+          fetchStaffOrders();
+          showToast(`✅ ${chosenTable} (#${targetId}) saved! Ready for next table.`);
+        } catch (err) {
+          showToast('Could not save order — check internet connection');
+        } finally {
+          btn.disabled = false;
+          renderLiveOrderUI();
+        }
+        return;
+      }
+
+      // ===== REGULAR CUSTOMER QR ORDER FLOW =====
       if (state.activeOrder && state.activeOrder.status === 'completed') {
         state.activeOrder = null;
         state.cart = [];
@@ -2568,7 +2730,13 @@
       errEl.classList.add('hidden');
       document.getElementById('staff-pin-input').value = '';
       state.staffUser = matchedUser;
+      state.activeOrder = null;
+      state.editingStaffOrderId = null;
+      saveActiveOrder();
+      setSelectedTable('', true);
       saveStaffUser();
+      renderAllCartUI();
+      renderMenu(false);
       playChimeSound('accepted');
       if ('Notification' in window && Notification.permission === 'default') {
         try { await Notification.requestPermission(); } catch (err) {}
@@ -2725,10 +2893,11 @@
             if (ord.status === 'completed') continue;
             const ver = `${ord.updatedAt || ord.createdAt}_${ord.status}_${ord.total}`;
             const prevVer = state.seenOrderVersions[ord.id];
-            if (!prevVer && ord.status === 'pending') {
+            if (!prevVer && (ord.status === 'pending' || ord.lastEvent === 'staff_order')) {
+              const titlePrefix = ord.lastEvent === 'staff_order' ? '👨‍🍳 Staff Order' : '🔔 New Order';
               showStaffAlertBanner(
-                `🔔 New Order — ${ord.table}`,
-                `#${ord.id} (${ord.customerName || 'Guest'}) • ${(ord.items || []).length} items • ₹${ord.total}`
+                `${titlePrefix} — ${ord.table}`,
+                `#${ord.id} (${ord.placedBy || ord.customerName || 'Guest'}) • ${(ord.items || []).length} items • ₹${ord.total}`
               );
             } else if (prevVer && prevVer !== ver && (ord.lastEvent === 'edited' || ord.lastEvent === 'items_added')) {
               const evtLabel = ord.lastEvent === 'items_added' ? '➕ Items Added' : '✏️ Order Edited';
@@ -2753,11 +2922,11 @@
 
     function renderStaffOrders() {
       const liveOrders = state.staffOrders.filter((o) => o.status !== 'completed');
-      const doneOrders = state.staffOrders.filter((o) => o.status === 'completed');
+      const allHistoryOrders = state.staffOrders;
       const pendingCount = liveOrders.filter((o) => o.status === 'pending').length;
 
       document.getElementById('staff-live-count').textContent = liveOrders.length;
-      document.getElementById('staff-done-count').textContent = doneOrders.length;
+      document.getElementById('staff-done-count').textContent = allHistoryOrders.length;
 
       const headerBadge = document.getElementById('staff-pending-badge');
       if (pendingCount > 0) {
@@ -2767,7 +2936,7 @@
         headerBadge.classList.add('hidden');
       }
 
-      const listToShow = state.staffTab === 'completed' ? doneOrders : liveOrders;
+      const listToShow = state.staffTab === 'completed' ? allHistoryOrders : liveOrders;
       const listEl = document.getElementById('staff-orders-list');
       const emptyEl = document.getElementById('staff-orders-empty');
 
@@ -2828,8 +2997,10 @@
                 <span class="text-xs text-zinc-400 font-semibold">${ord.acceptedBy ? 'Accepted by ' + ord.acceptedBy : 'Awaiting staff action'}</span>
                 <span class="text-xl font-black text-amber-400">₹${ord.total}</span>
               </div>
+              ${ord.placedBy ? `<p class="text-[11px] font-bold text-indigo-300">👨‍🍳 Placed by: ${ord.placedBy}</p>` : ''}
               <div class="flex items-center gap-2">
                 ${isPending ? `<button type="button" data-staff-accept="${ord.id}" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm shadow-lg shadow-emerald-500/20">✅ Accept Order</button>` : ''}
+                ${isAccepted ? `<button type="button" data-staff-add-items="${ord.id}" class="py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-black text-xs sm:text-sm whitespace-nowrap">+ Add Items</button>` : ''}
                 ${isAccepted ? `<button type="button" data-staff-complete="${ord.id}" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-black text-sm">✓ Mark Completed</button>` : ''}
               </div>
             </div>
@@ -2875,8 +3046,22 @@
     document.getElementById('staff-orders-list').addEventListener('click', (e) => {
       const accBtn = e.target.closest('button[data-staff-accept]');
       const compBtn = e.target.closest('button[data-staff-complete]');
+      const addBtn = e.target.closest('button[data-staff-add-items]');
       if (accBtn) staffUpdateOrderStatus(accBtn.dataset.staffAccept, 'accepted');
       if (compBtn) staffUpdateOrderStatus(compBtn.dataset.staffComplete, 'completed');
+      if (addBtn) {
+        const ord = state.staffOrders.find((o) => o.id === addBtn.dataset.staffAddItems);
+        if (!ord) return;
+        state.editingStaffOrderId = ord.id;
+        state.cart = [];
+        saveCart();
+        setSelectedTable(ord.table || '', true);
+        renderAllCartUI();
+        renderMenu(false);
+        closeStaffModal();
+        document.getElementById('menu').scrollIntoView({ behavior: 'smooth' });
+        showToast(`Menu se items chunein — #${ord.id} (${ord.table}) mein add honge!`);
+      }
     });
 
     document.getElementById('staff-refresh-btn').addEventListener('click', () => {
@@ -2972,6 +3157,10 @@
           const normalized = /^[1-6]$/.test(t.trim()) ? `Table ${t.trim()}` : t.trim();
           setSelectedTable(normalized, true);
           state.orderType = normalized.toLowerCase() === 'packing' ? 'Pickup' : 'Dine-In';
+        } else if (state.staffUser) {
+          state.activeOrder = null;
+          saveActiveOrder();
+          setSelectedTable('', true);
         } else if (state.selectedTable) {
           setSelectedTable(state.selectedTable, true);
         }
