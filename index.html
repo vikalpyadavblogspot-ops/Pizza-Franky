@@ -341,7 +341,7 @@
           <p id="staff-alert-desc" class="text-sm font-semibold text-white mt-0.5 leading-snug">Table 1 placed an order</p>
           <div class="flex items-center gap-2 mt-2.5">
             <button id="staff-alert-open-btn" type="button" class="px-3.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-zinc-950 font-black text-xs">View &amp; Accept</button>
-            <button id="staff-alert-close-btn" type="button" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-zinc-200 font-bold text-xs">Dismiss</button>
+            <button id="staff-alert-close-btn" type="button" class="px-3 py-1.5 rounded-lg bg-red-600/80 hover:bg-red-500 text-white font-bold text-xs">🔕 Stop Ring</button>
           </div>
         </div>
       </div>
@@ -2245,85 +2245,150 @@
     }
 
     // =========================================================
-    // 8. WEB AUDIO ALERT CHIME & PUSH NOTIFICATIONS (STAFF)
+    // 8. LOUD CONTINUOUS RINGTONE & ANDROID STATUS-BAR NOTIFICATIONS
     // =========================================================
     let audioCtx = null;
-    function playChimeSound(type = 'new') {
+    let ringLoopTimer = null;
+    let ringStopSafetyTimer = null;
+
+    function playLoudRingBurst(type = 'new') {
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         if (!audioCtx) audioCtx = new AC();
         if (audioCtx.state === 'suspended') audioCtx.resume();
         const now = audioCtx.currentTime;
-        const notes = type === 'accepted' ? [523.25, 659.25, 783.99] : type === 'edited' ? [659.25, 880, 659.25] : [783.99, 987.77, 1174.66, 1567.98];
-        notes.forEach((freq, idx) => {
-          const osc = audioCtx.createOscillator();
+        // Loud Zomato/Swiggy style dual-harmonic restaurant ringtone burst (~1.6s)
+        const pattern = type === 'accepted'
+          ? [[523.25, 0, 0.22], [659.25, 0.18, 0.22], [783.99, 0.36, 0.35]]
+          : type === 'edited'
+            ? [[880, 0, 0.18], [1174.66, 0.20, 0.18], [880, 0.42, 0.18], [1174.66, 0.62, 0.28], [1318.5, 0.92, 0.35]]
+            : [[987.77, 0, 0.16], [1318.51, 0.16, 0.16], [1567.98, 0.32, 0.24], [987.77, 0.62, 0.16], [1318.51, 0.78, 0.16], [1567.98, 0.94, 0.35], [1975.53, 1.30, 0.38]];
+
+        pattern.forEach(([freq, offset, dur]) => {
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, now + idx * 0.13);
-          gain.gain.setValueAtTime(0.001, now + idx * 0.13);
-          gain.gain.exponentialRampToValueAtTime(0.28, now + idx * 0.13 + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.13 + 0.35);
-          osc.connect(gain);
+          osc1.type = 'sawtooth';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq, now + offset);
+          osc2.frequency.setValueAtTime(freq * 2, now + offset);
+          gain.gain.setValueAtTime(0.001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.65, now + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+          osc1.connect(gain);
+          osc2.connect(gain);
           gain.connect(audioCtx.destination);
-          osc.start(now + idx * 0.13);
-          osc.stop(now + idx * 0.13 + 0.36);
+          osc1.start(now + offset);
+          osc2.start(now + offset);
+          osc1.stop(now + offset + dur + 0.02);
+          osc2.stop(now + offset + dur + 0.02);
         });
       } catch (e) { /* audio blocked before gesture */ }
     }
 
-    function sendBrowserNotification(title, body) {
-      if ('Notification' in window && Notification.permission === 'granted') {
-        try {
-          new Notification(title, { body, tag: 'pizza-franky-order', renotify: true });
-        } catch (e) { /* fallback to banner */ }
-      }
+    function playChimeSound(type = 'new') {
+      playLoudRingBurst(type);
+    }
+
+    function startOrderRingtone(type = 'new') {
+      stopOrderRingtone();
+      playLoudRingBurst(type);
+      if (navigator.vibrate) { try { navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) {} }
+      // Repeat loud ring every 2.2 seconds until staff taps Accept / Stop Ring (max 30 sec auto-safety)
+      ringLoopTimer = setInterval(() => {
+        playLoudRingBurst(type);
+        if (navigator.vibrate) { try { navigator.vibrate([350, 150, 350]); } catch (e) {} }
+      }, 2200);
+      ringStopSafetyTimer = setTimeout(stopOrderRingtone, 30000);
+    }
+
+    function stopOrderRingtone() {
+      if (ringLoopTimer) { clearInterval(ringLoopTimer); ringLoopTimer = null; }
+      if (ringStopSafetyTimer) { clearTimeout(ringStopSafetyTimer); ringStopSafetyTimer = null; }
+    }
+
+    async function sendBrowserNotification(title, body, tagKey = 'pf-order') {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const opts = {
+        body,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        vibrate: [400, 150, 400, 150, 400],
+        tag: tagKey + '-' + Date.now(),
+        renotify: true,
+        requireInteraction: true,
+        silent: false,
+        data: { url: '/?staff=1' }
+      };
+      // Android Chrome PWA REQUIRES ServiceWorkerRegistration.showNotification() for top status bar!
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.ready;
+          if (reg && typeof reg.showNotification === 'function') {
+            await reg.showNotification(title, opts);
+            return;
+          }
+        }
+      } catch (e) { /* fallback below */ }
+      try {
+        new Notification(title, opts);
+      } catch (e) { /* ignored if browser blocks direct constructor */ }
     }
 
     function showStaffAlertBanner(title, desc) {
       document.getElementById('staff-alert-title').textContent = title;
       document.getElementById('staff-alert-desc').textContent = desc;
       document.getElementById('staff-alert-banner').classList.remove('hidden');
-      playChimeSound(title.toLowerCase().includes('edit') || title.toLowerCase().includes('add') ? 'edited' : 'new');
-      if (navigator.vibrate) { try { navigator.vibrate([260, 100, 260, 100, 260]); } catch (e) {} }
-      sendBrowserNotification(title, desc);
+      const isEdit = title.toLowerCase().includes('edit') || title.toLowerCase().includes('add');
+      startOrderRingtone(isEdit ? 'edited' : 'new');
+      sendBrowserNotification(title, desc, isEdit ? 'pf-edit' : 'pf-new');
     }
 
     document.getElementById('staff-alert-open-btn').addEventListener('click', () => {
+      stopOrderRingtone();
       document.getElementById('staff-alert-banner').classList.add('hidden');
       openStaffModal();
     });
     document.getElementById('staff-alert-close-btn').addEventListener('click', () => {
+      stopOrderRingtone();
       document.getElementById('staff-alert-banner').classList.add('hidden');
     });
 
     function updateNotifButtonUI() {
       const lbl = document.getElementById('enable-notif-label');
       if (!('Notification' in window)) {
-        lbl.textContent = 'Bell Sound Active';
+        lbl.textContent = 'Loud Ring Active';
         return;
       }
       if (Notification.permission === 'granted') {
-        lbl.textContent = 'Phone Alerts ON ✓';
+        lbl.textContent = 'Status Bar Alerts ON ✓';
       } else if (Notification.permission === 'denied') {
-        lbl.textContent = 'Alerts Blocked (Sound ON)';
+        lbl.textContent = 'Allow in Phone Settings';
       } else {
         lbl.textContent = 'Enable Phone Alerts';
       }
     }
 
     document.getElementById('enable-notif-btn').addEventListener('click', async () => {
-      playChimeSound('new');
+      playLoudRingBurst('new');
       if ('Notification' in window && Notification.permission !== 'granted') {
         try { await Notification.requestPermission(); } catch (e) {}
       }
       updateNotifButtonUI();
-      showToast('Live order sound & notifications enabled!');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        await sendBrowserNotification('🔔 Pizza Franky Alerts Active!', 'Naye orders aur edits ab seedha aapke phone ke notification bar mein aayenge.', 'pf-test');
+        showToast('Status bar notification & loud ring ON!');
+      } else {
+        showToast('Please allow Notifications in Chrome / App settings!');
+      }
     });
 
-    document.getElementById('test-sound-btn').addEventListener('click', () => {
-      playChimeSound('new');
-      showToast('Kitchen alert bell tested!');
+    document.getElementById('test-sound-btn').addEventListener('click', async () => {
+      startOrderRingtone('new');
+      setTimeout(stopOrderRingtone, 5000);
+      await sendBrowserNotification('🔔 Test Order — Table 1', '1x Spicy Paneer Pizza (₹300) • Tap to open Staff Panel', 'pf-test');
+      showToast('Loud ringtone & notification bar test sent!');
     });
 
     // =========================================================
@@ -2774,6 +2839,8 @@
     }
 
     async function staffUpdateOrderStatus(orderId, newStatus) {
+      stopOrderRingtone();
+      document.getElementById('staff-alert-banner').classList.add('hidden');
       const ord = state.staffOrders.find((o) => o.id === orderId);
       if (!ord || !state.staffUser) return;
 
@@ -2934,7 +3001,7 @@
       startHeroAutoCycle();
     });
 
-    // Register PWA Service Worker for Android/iOS real App Install
+    // Register PWA Service Worker for Android/iOS real App Install & Status-Bar Notifications
     if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
