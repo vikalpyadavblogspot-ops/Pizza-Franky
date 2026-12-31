@@ -3442,75 +3442,416 @@
     });
 
     // =========================================================
-    // 11. ENGLISH / HINDI (हिंदी) LANGUAGE SWITCHER
+    // 11. FULL-PAGE LOSSLESS ENGLISH <-> HINDI (हिंदी) TRANSLATOR
+    //     Translates ALL Customer + Staff/Admin UI & Dynamic Content
     // =========================================================
     let currentLang = 'en';
     try { currentLang = localStorage.getItem('pf_lang') || 'en'; } catch (e) {}
 
-    const I18N_MAP = {
-      en: {
-        navHome: 'Home', navShowcase: 'Showcase', navMenu: 'Menu', navCombos: 'Combos', navBook: 'Book Table', navLoc: 'Location',
-        toggleLabel: 'हिंदी',
-        staffBtn: 'Staff',
-        billBtn: 'Bill',
-        searchPh: 'Search pizza, burger, momos, paneer, shake...',
-        cats: { all: 'All Items', pizzas: 'Pizzas', combos: 'Combos', burgers: 'Burgers & Snacks', momos: 'Momos', chinese: 'Chinese & Pasta', drinks: 'Shakes & Drinks' },
-        menuCountPrefix: 'Showing',
-        placeBtnDefault: 'Place Live Order (Send to Kitchen)',
-        waOrderBtn: 'Order via WhatsApp (8953525665)',
-        bookHeading: 'Reserve Your Table',
-        acceptTitle: 'Order Accepted! 🎉'
-      },
-      hi: {
-        navHome: 'होम', navShowcase: 'गैलरी', navMenu: 'मेनू', navCombos: 'कॉम्बो', navBook: 'टेबल बुक', navLoc: 'पता',
-        toggleLabel: 'EN',
-        staffBtn: 'स्टाफ',
-        billBtn: 'बिल',
-        searchPh: 'पिज़्ज़ा, बर्गर, मोमोज़, पनीर, शेक खोजें...',
-        cats: { all: 'सभी आइटम', pizzas: 'पिज़्ज़ा', combos: 'कॉम्बो', burgers: 'बर्गर और स्नैक्स', momos: 'मोमोज़', chinese: 'चाइनीज़ और पास्ता', drinks: 'शेक और ड्रिंक्स' },
-        menuCountPrefix: 'दिख रहे हैं',
-        placeBtnDefault: 'लाइव ऑर्डर भेजें (किचन को)',
-        waOrderBtn: 'WhatsApp पर ऑर्डर करें (8953525665)',
-        bookHeading: 'अपनी टेबल बुक करें',
-        acceptTitle: 'ऑर्डर स्वीकार हो गया! 🎉'
+    const origTextMap = new WeakMap();
+    const origPlaceholderMap = new WeakMap();
+    const origTitleMap = new WeakMap();
+    let isTranslating = false;
+
+    // Exact phrase & word dictionary (longer phrases FIRST!)
+    const HI_DICT = [
+      // Header & Nav
+      ['GOOD FOOD • GOOD MOOD', 'अच्छा खाना • अच्छा मूड'],
+      ['Good Food • Good Mood', 'अच्छा खाना • अच्छा मूड'],
+      ['Good Food, Good Mood', 'अच्छा खाना, अच्छा मूड'],
+      ['Full Menu (53 Items)', 'पूरा मेनू (53 आइटम)'],
+      ['Visual Showcase', 'फोटो गैलरी'],
+      ['Book a Table', 'टेबल बुक करें'],
+      ['Location & Contact', 'पता और संपर्क'],
+      ['Staff / Kitchen Live Orders & QR', 'स्टाफ / किचन लाइव ऑर्डर और QR'],
+      ['Showcase', 'गैलरी'],
+      ['Combos', 'कॉम्बो'],
+      ['Book Table', 'टेबल बुक'],
+      ['Location', 'पता'],
+      ['Motion On', 'मोशन चालू'],
+      ['Motion Off', 'मोशन बंद'],
+      ['Staff', 'स्टाफ'],
+      ['Bill', 'बिल'],
+      ['Home', 'होम'],
+      ['Menu', 'मेनू'],
+
+      // Hero Section
+      ['100% PURE VEG • SANDILA ROAD, CHAKALWANSHI', '100% शुद्ध शाकाहारी • संडीला रोड, चकलवंशी'],
+      ['Hot, Cheesy &', 'गरमा-गरम, चीज़ी और'],
+      ['Freshly Crafted', 'ताज़ा बना हुआ'],
+      ['at Pizza Franky', 'पिज़्ज़ा फ्रैंकी पर'],
+      ['From wood-fired mozzarella pizzas & loaded veg combos to crispy burgers, steaming momos, spicy Indo-Chinese, and thick shakes —', 'वुड-फायर्ड मोज़ेरेला पिज़्ज़ा और वेज कॉम्बो से लेकर क्रिस्पी बर्गर, गरम मोमोज़, मसालेदार चाइनीज़ और थिक शेक तक —'],
+      ['Taste the Difference', 'स्वाद का फर्क महसूस करें'],
+      ['with instant WhatsApp ordering.', 'तुरंत व्हाट्सएप और QR ऑर्डरिंग के साथ।'],
+      ['Explore Full Menu', 'पूरा मेनू देखें'],
+      ['WhatsApp Order', 'WhatsApp ऑर्डर'],
+      ['Directions', 'रास्ता देखें'],
+      ['Fresh Items', 'ताज़ा आइटम'],
+      ['Starting Price', 'शुरुआती कीमत'],
+      ['Pure Veg', 'शुद्ध शाकाहारी'],
+      ['Oven Fresh', 'ओवन से ताज़ा'],
+      ['Melted Mozzarella', 'पिघला मोज़ेरेला चीज़'],
+      ['Fast WhatsApp', 'तेज़ WhatsApp'],
+      ['Signature Delight', 'सिग्नेचर डिलाइट'],
+      ['Delight Pizza', 'डिलाइट पिज़्ज़ा'],
+
+      // Showcase & Combos
+      ['Cravings in', 'स्वाद की'],
+      ['Motion', 'झलक'],
+      ['Artisan Pizzas', 'स्पेशल पिज़्ज़ा'],
+      ['Burgers & Fries', 'बर्गर और फ्राइज़'],
+      ['Momos & Chinese', 'मोमोज़ और चाइनीज़'],
+      ['Shakes & Drinks', 'शेक और ड्रिंक्स'],
+      ['View Pizzas', 'पिज़्ज़ा देखें'],
+      ['View Burgers', 'बर्गर देखें'],
+      ['View Momos', 'मोमोज़ देखें'],
+      ['View Drinks', 'ड्रिंक्स देखें'],
+      ['Party & Family', 'पार्टी और फैमिली'],
+      ['Veg Combos', 'वेज कॉम्बो'],
+      ['Veg. Combo Single', 'वेज कॉम्बो सिंगल'],
+      ['Veg. Combo Double', 'वेज कॉम्बो डबल'],
+      ['Add Single Combo', 'सिंगल कॉम्बो जोड़ें'],
+      ['Add Double Combo', 'डबल कॉम्बो जोड़ें'],
+      ['Best Value', 'सबसे अच्छा ऑफर'],
+      ['Popular', 'लोकप्रिय'],
+      ['Bestseller', 'सबसे ज़्यादा बिकने वाला'],
+      ['Chilled', 'ठंडा'],
+
+      // Menu Section
+      ['Order Your', 'अपनी पसंद का'],
+      ['Favorites', 'ऑर्डर करें'],
+      ['All Items', 'सभी आइटम'],
+      ['Pizzas', 'पिज़्ज़ा'],
+      ['Burgers & Snacks', 'बर्गर और स्नैक्स'],
+      ['Momos', 'मोमोज़'],
+      ['Chinese & Pasta', 'चाइनीज़ और पास्ता'],
+      ['Shakes & Drinks', 'शेक और ड्रिंक्स'],
+      ['Show All Menu Items', 'सभी मेनू आइटम दिखाएं'],
+      ['No matching items found', 'कोई मिलता-जुलता आइटम नहीं मिला'],
+      ['+ Add', '+ जोड़ें'],
+      ['pure veg items', 'शुद्ध शाकाहारी आइटम'],
+      ['Showing', 'दिख रहे हैं'],
+
+      // Food Categories & Sub-labels & Sizes
+      ['Simple Veg Pizza', 'सिंपल वेज पिज़्ज़ा'],
+      ['Favourite Pizza', 'पसंदीदा पिज़्ज़ा'],
+      ['Special Pizza', 'स्पेशल पिज़्ज़ा'],
+      ['Veg Combo', 'वेज कॉम्बो'],
+      ['Chilli Dish', 'चिली डिश'],
+      ['Fried Rice', 'फ्राइड राइस'],
+      ['Noodles', 'नूडल्स'],
+      ['Manchurian', 'मंचूरियन'],
+      ['Burger', 'बर्गर'],
+      ['Maggie', 'मैगी'],
+      ['Pasta', 'पास्ता'],
+      ['Snack', 'स्नैक'],
+      ['Shake', 'शेक'],
+      ['Beverage', 'ड्रिंक'],
+      ['Small', 'छोटा'],
+      ['Medium', 'मीडियम'],
+      ['Large', 'बड़ा'],
+      ['Half', 'हाफ'],
+      ['Full', 'फुल'],
+      ['Single', 'सिंगल'],
+      ['Regular', 'रेगुलर'],
+      ['Glass', 'ग्लास'],
+      ['Bottle', 'बोतल'],
+      ['Cup', 'कप'],
+      ['Serving', 'सर्विंग'],
+      ['each', 'प्रति'],
+
+      // Book Table & Contact
+      ['Your Name', 'आपका नाम'],
+      ['Phone Number', 'मोबाइल नंबर'],
+      ['Date', 'तारीख'],
+      ['Time', 'समय'],
+      ['Guests', 'मेहमान'],
+      ['Special Note', 'खास नोट'],
+      ['Send Booking Request', 'बुकिंग रिक्वेस्ट भेजें'],
+      ['Visit', 'आएं'],
+      ['Opening Hours', 'खुलने का समय'],
+      ['Call / WhatsApp', 'कॉल / WhatsApp'],
+      ['Open in Google Maps', 'Google मैप्स में खोलें'],
+      ['Find Us', 'हमारा पता'],
+
+      // Cart / Live Order & Bill Drawer
+      ['Your Order & Bill', 'आपका ऑर्डर और बिल'],
+      ['Select Table No. & send live to Pizza Franky Kitchen', 'टेबल नंबर चुनें और सीधे किचन को लाइव ऑर्डर भेजें'],
+      ['Your cart is empty', 'आपकी कार्ट खाली है'],
+      ['Add pizzas, burgers, momos, or shakes from the menu.', 'मेनू से पिज़्ज़ा, बर्गर, मोमोज़ या शेक जोड़ें।'],
+      ['Select Table No. / Packing *', 'टेबल नंबर / पैकिंग चुनें *'],
+      ['Order Type', 'ऑर्डर का प्रकार'],
+      ['Dine-In', 'यहाँ बैठकर'],
+      ['Pickup', 'पिकअप / पैक'],
+      ['Delivery', 'डिलीवरी'],
+      ['Live Bill Total', 'लाइव बिल टोटल'],
+      ['Place Live Order (Send to Kitchen)', 'लाइव ऑर्डर भेजें (किचन को)'],
+      ['Order via WhatsApp (8953525665)', 'WhatsApp पर ऑर्डर करें (8953525665)'],
+      ['Copy Bill', 'बिल कॉपी करें'],
+      ['Clear Cart', 'कार्ट खाली करें'],
+      ['View Bill', 'बिल देखें'],
+      ['View Full Bill', 'पूरा बिल देखें'],
+      ['+ Add More Items', '+ और आइटम जोड़ें'],
+      ['Order Accepted! 🎉', 'ऑर्डर स्वीकार हो गया! 🎉'],
+      ['Waiting Approval', 'स्वीकृति का इंतज़ार'],
+      ['Accepted', 'स्वीकार हुआ'],
+      ['Completed', 'पूरा हुआ'],
+      ['New / Pending', 'नया / पेंडिंग'],
+      ['Start New Order', 'नया ऑर्डर शुरू करें'],
+      ['Save / Update Order Changes', 'ऑर्डर बदलाव सेव करें'],
+      ['Order Sent (Waiting Confirmation)', 'ऑर्डर भेजा गया (पुष्टि का इंतज़ार)'],
+      ['Order Accepted (Add More from Menu)', 'ऑर्डर स्वीकार हुआ (मेनू से और जोड़ें)'],
+      ['+ Add Extra Items to Live Order', '+ लाइव ऑर्डर में नए आइटम जोड़ें'],
+
+      // Tables
+      ['Table 1', 'टेबल 1'], ['Table 2', 'टेबल 2'], ['Table 3', 'टेबल 3'],
+      ['Table 4', 'टेबल 4'], ['Table 5', 'टेबल 5'], ['Table 6', 'टेबल 6'],
+      ['Packing', 'पैकिंग'],
+
+      // Staff / Admin Panel
+      ['Pizza Franky — Staff & QR Control', 'पिज़्ज़ा फ्रैंकी — स्टाफ और QR कंट्रोल'],
+      ['Live Firebase Orders • Instant Alerts for Owner & Employees', 'लाइव Firebase ऑर्डर • मालिक और कर्मचारियों के लिए तुरंत अलर्ट'],
+      ['Authorized Staff Only', 'केवल अधिकृत स्टाफ के लिए'],
+      ['Owner & Employee Login', 'मालिक और स्टाफ लॉगिन'],
+      ['One-Time Owner Setup', 'एक बार मालिक सेटअप'],
+      ['Set Owner Password', 'मालिक पासवर्ड बनाएं'],
+      ['Owner Name', 'मालिक का नाम'],
+      ['Owner Mobile Number', 'मालिक का मोबाइल नंबर'],
+      ['Create Secret Owner PIN / Password', 'गुप्त मालिक PIN / पासवर्ड बनाएं'],
+      ['Save Owner Account & Lock Panel', 'मालिक अकाउंट सेव और लॉक करें'],
+      ['Registered Mobile Number', 'रजिस्टर्ड मोबाइल नंबर'],
+      ['Secret PIN / Password', 'गुप्त PIN / पासवर्ड'],
+      ['Secure Login', 'सुरक्षित लॉगिन'],
+      ['Enable Phone Alerts', 'फोन अलर्ट चालू करें'],
+      ['Status Bar Alerts ON ✓', 'स्टेटस बार अलर्ट चालू ✓'],
+      ['Allow in Phone Settings', 'फोन सेटिंग में अनुमति दें'],
+      ['Loud Ring Active', 'तेज़ रिंग चालू'],
+      ['Test Bell', 'घंटी टेस्ट करें'],
+      ['Refresh', 'रिफ्रेश'],
+      ['Logout', 'लॉगआउट'],
+      ['Live Orders', 'लाइव ऑर्डर'],
+      ['Order History', 'ऑर्डर इतिहास'],
+      ['Table QR Codes', 'टेबल QR कोड'],
+      ['Team Access', 'टीम एक्सेस'],
+      ['Edit Menu', 'मेनू एडिट'],
+      ['No orders in this list yet', 'इस लिस्ट में अभी कोई ऑर्डर नहीं है'],
+      ['✅ Accept Order', '✅ ऑर्डर स्वीकार करें'],
+      ['+ Add Items', '+ आइटम जोड़ें'],
+      ['✓ Mark Completed', '✓ पूरा चिह्नित करें'],
+      ['Accepted by', 'स्वीकार किया:'],
+      ['Placed by:', 'ऑर्डर लगाया:'],
+      ['Awaiting staff action', 'स्टाफ एक्शन का इंतज़ार'],
+      ['New Order Received!', 'नया ऑर्डर आया है!'],
+      ['View & Accept', 'देखें और स्वीकार करें'],
+      ['🔕 Stop Ring', '🔕 रिंग बंद करें'],
+      ['Generate QRs', 'QR बनाएं'],
+      ['Print All', 'सभी प्रिंट करें'],
+      ['Download PNG', 'PNG डाउनलोड'],
+      ['Add Approved Employee', 'नया कर्मचारी जोड़ें'],
+      ['+ Add Employee', '+ कर्मचारी जोड़ें'],
+      ['Approved Employees List', 'कर्मचारियों की लिस्ट'],
+      ['Remove', 'हटाएं'],
+      ['Change Owner Secret PIN', 'मालिक का गुप्त PIN बदलें'],
+      ['Update Owner PIN', 'मालिक PIN अपडेट करें'],
+      ['➕ Add New Menu Item', '➕ नया मेनू आइटम जोड़ें'],
+      ['+ Add Item to Live Menu', '+ लाइव मेनू में आइटम जोड़ें'],
+      ['Reset Default Menu', 'डिफ़ॉल्ट मेनू वापस लाएं'],
+      ['Save Item Changes', 'बदलाव सेव करें'],
+      ['Cancel Edit', 'एडिट रद्द करें'],
+      ['Current Menu Items', 'मौजूदा मेनू आइटम'],
+      ['Edit', 'एडिट'],
+      ['Del', 'हटाएं'],
+      ['General Menu', 'सामान्य मेनू'],
+      ['Staff Multi-Table Mode', 'स्टाफ मल्टी-टेबल मोड'],
+      ['Cancel Edit', 'एडिट रद्द करें'],
+      ['items in cart', 'आइटम कार्ट में'],
+      ['item in cart', 'आइटम कार्ट में'],
+      ['items', 'आइटम'],
+      ['item', 'आइटम'],
+
+      // Placeholders
+      ['Search pizza, burger, momos, paneer, shake...', 'पिज़्ज़ा, बर्गर, मोमोज़, पनीर, शेक खोजें...'],
+      ['Search item to edit/delete...', 'एडिट/हटाने के लिए आइटम खोजें...'],
+      ['Your Name (Optional)', 'आपका नाम (वैकल्पिक)'],
+      ['Mobile (Optional)', 'मोबाइल नंबर (वैकल्पिक)'],
+      ['Special Note / Extra Spicy / Address (Optional)', 'खास नोट / तीखा / पता (वैकल्पिक)'],
+      ['Employee Name', 'कर्मचारी का नाम'],
+      ['10-digit Mobile', '10 अंकों का मोबाइल'],
+      ['10-digit mobile number', '10 अंकों का मोबाइल नंबर'],
+      ['Set Secret PIN', 'गुप्त PIN सेट करें'],
+      ['Enter your secret PIN', 'अपना गुप्त PIN डालें'],
+      ['Item Name (e.g. Paneer Roll)', 'आइटम का नाम (जैसे पनीर रोल)'],
+      ['Group Label (e.g. Special Pizza / Burger)', 'कैटेगरी लेबल (जैसे स्पेशल पिज़्ज़ा)'],
+      ['Short description (optional)', 'छोटा विवरण (वैकल्पिक)']
+    ];
+
+    // Sort longest keys first so partial words never break full phrases
+    HI_DICT.sort((a, b) => b[0].length - a[0].length);
+
+    // Popular food item translations for full Hindi menu readability
+    const FOOD_HI_MAP = [
+      ['Cheese Pizza', 'चीज़ पिज़्ज़ा'],
+      ['Onion Cheese Pizza', 'प्याज़ चीज़ पिज़्ज़ा'],
+      ['Capsicum Cheese Pizza', 'शिमला मिर्च चीज़ पिज़्ज़ा'],
+      ['Corn Cheese Pizza', 'कॉर्न चीज़ पिज़्ज़ा'],
+      ['Tomato Cheese Pizza', 'टमाटर चीज़ पिज़्ज़ा'],
+      ['Indian Pizza', 'इंडियन पिज़्ज़ा'],
+      ['Crush Veggie Pizza', 'क्रश वेजी पिज़्ज़ा'],
+      ['Veggie Fresh Pizza', 'वेजी फ्रेश पिज़्ज़ा'],
+      ['Paradise Paneer Pizza', 'पैराडाइज़ पनीर पिज़्ज़ा'],
+      ['City House Pizza', 'सिटी हाउस पिज़्ज़ा'],
+      ['Country Fresh Pizza', 'कंट्री फ्रेश पिज़्ज़ा'],
+      ['Spicy Paneer Pizza', 'स्पाइसी पनीर पिज़्ज़ा'],
+      ['Deluxe Delight Pizza', 'डीलक्स डिलाइट पिज़्ज़ा'],
+      ['Classical Pizza', 'क्लासिकल पिज़्ज़ा'],
+      ['Herby Mexican Pizza', 'हर्बी मैक्सिकन पिज़्ज़ा'],
+      ['Spicy Dark Pizza', 'स्पाइसी डार्क पिज़्ज़ा'],
+      ['Paneer Makhani Pizza', 'पनीर मखनी पिज़्ज़ा'],
+      ['Farm House Pizza', 'फार्म हाउस पिज़्ज़ा'],
+      ['Peppy Paneer Pizza', 'पेपी पनीर पिज़्ज़ा'],
+      ['Mexican Green Wave', 'मैक्सिकन ग्रीन वेव'],
+      ['Veg Extravaganza', 'वेज एक्स्ट्रावागेंज़ा'],
+      ['Veggie Paradise', 'वेजी पैराडाइज़'],
+      ['Indi Tandoori Paneer', 'इंडी तंदूरी पनीर'],
+      ['French Fries', 'फ्रेंच फ्राइज़'],
+      ['Aloo Tikki Burger', 'आलू टिक्की बर्गर'],
+      ['Veg. Burger', 'वेज बर्गर'],
+      ['Cheese Burger', 'चीज़ बर्गर'],
+      ['Paneer Burger', 'पनीर बर्गर'],
+      ['Cheese & Paneer Burger', 'चीज़ और पनीर बर्गर'],
+      ['Veg. Maggie', 'वेज मैगी'],
+      ['Butter Maggie', 'बटर मैगी'],
+      ['Paneer Maggie', 'पनीर मैगी'],
+      ['Butter Paneer Maggie', 'बटर पनीर मैगी'],
+      ['Cheese Paneer Maggie', 'चीज़ पनीर मैगी'],
+      ['Veg Shot Momos', 'वेज शॉट मोमोज़'],
+      ['Butter Veg Momos', 'बटर वेज मोमोज़'],
+      ['Veg Makhani Sauce Momos', 'वेज मखनी सॉस मोमोज़'],
+      ['Veg. Fried Rice', 'वेज फ्राइड राइस'],
+      ['Paneer Fried Rice', 'पनीर फ्राइड राइस'],
+      ['Mushroom Fried Rice', 'मशरूम फ्राइड राइस'],
+      ['Schezwan Fried Rice', 'शेज़वान फ्राइड राइस'],
+      ['Veg. Noodles', 'वेज नूडल्स'],
+      ['Paneer Noodles', 'पनीर नूडल्स'],
+      ['Schezwan Noodles', 'शेज़वान नूडल्स'],
+      ['Veg. Manchurian', 'वेज मंचूरियन'],
+      ['Chilli Potato', 'चिली पोटैटो'],
+      ['Honey Chilli Potato', 'हनी चिली पोटैटो'],
+      ['Chilli Paneer', 'चिली पनीर'],
+      ['White Sauce Pasta', 'व्हाइट सॉस पास्ता'],
+      ['Red Sauce Pasta', 'रेड सॉस पास्ता'],
+      ['Strawberry Shake', 'स्ट्रॉबेरी शेक'],
+      ['Butter Scotch Shake', 'बटर स्कॉच शेक'],
+      ['Pineapple Shake', 'पाइनएप्पल शेक'],
+      ['Chocolate Shake', 'चॉकलेट शेक'],
+      ['Banana Shake', 'बनाना शेक'],
+      ['Cold Coffee', 'कोल्ड कॉफी'],
+      ['Coffee', 'कॉफी'],
+      ['Water', 'पानी'],
+      ['Coke', 'कोक']
+    ].sort((a, b) => b[0].length - a[0].length);
+
+    const ALL_HI_ENTRIES = [...FOOD_HI_MAP, ...HI_DICT].sort((a, b) => b[0].length - a[0].length);
+
+    function translateTextString(enText) {
+      let out = enText;
+      const trimmed = out.trim();
+      if (!trimmed) return out;
+
+      // Skip pure numbers, prices, URLs, IDs, or the language button itself
+      if (/^[₹\d\s•,.\-:+*/()#PF]+$/.test(trimmed) || trimmed.startsWith('http') || trimmed === 'EN' || trimmed === 'हिंदी') {
+        return out;
       }
-    };
+
+      // 1. Exact trimmed match (fastest & cleanest)
+      for (const [en, hi] of ALL_HI_ENTRIES) {
+        if (trimmed === en) {
+          return out.replace(trimmed, hi);
+        }
+      }
+
+      // 2. Pattern-based phrase replacements for dynamic strings
+      for (const [en, hi] of ALL_HI_ENTRIES) {
+        if (en.length >= 4 && out.includes(en)) {
+          out = out.split(en).join(hi);
+        }
+      }
+      return out;
+    }
+
+    function translateDomTree(lang) {
+      if (isTranslating) return;
+      isTranslating = true;
+      try {
+        document.documentElement.lang = lang === 'hi' ? 'hi' : 'en';
+        const lbl = document.getElementById('lang-toggle-label');
+        if (lbl) lbl.textContent = lang === 'hi' ? 'EN' : 'हिंदी';
+
+        // Walk ALL text nodes in body (skip script/style/canvas/svg)
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            const p = node.parentElement;
+            if (!p) return NodeFilter.FILTER_REJECT;
+            const tag = p.tagName;
+            if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'CANVAS' || tag === 'CODE' || tag === 'OPTION') return NodeFilter.FILTER_REJECT;
+            if (p.id === 'lang-toggle-label') return NodeFilter.FILTER_REJECT;
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+
+        let node;
+        while ((node = walker.nextNode())) {
+          if (!origTextMap.has(node)) {
+            origTextMap.set(node, node.nodeValue);
+          }
+          const orig = origTextMap.get(node);
+          node.nodeValue = lang === 'hi' ? translateTextString(orig) : orig;
+        }
+
+        // Translate input/textarea placeholders
+        document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach((el) => {
+          if (!origPlaceholderMap.has(el)) {
+            origPlaceholderMap.set(el, el.getAttribute('placeholder') || '');
+          }
+          const orig = origPlaceholderMap.get(el);
+          el.setAttribute('placeholder', lang === 'hi' ? translateTextString(orig) : orig);
+        });
+
+        // Translate title tooltips
+        document.querySelectorAll('[title]').forEach((el) => {
+          if (!origTitleMap.has(el)) {
+            origTitleMap.set(el, el.getAttribute('title') || '');
+          }
+          const orig = origTitleMap.get(el);
+          el.setAttribute('title', lang === 'hi' ? translateTextString(orig) : orig);
+        });
+      } finally {
+        isTranslating = false;
+      }
+    }
 
     function applyLanguage(lang) {
       currentLang = lang === 'hi' ? 'hi' : 'en';
       try { localStorage.setItem('pf_lang', currentLang); } catch (e) {}
-      const t = I18N_MAP[currentLang];
-      const lbl = document.getElementById('lang-toggle-label');
-      if (lbl) lbl.textContent = t.toggleLabel;
-
-      const navLinks = document.querySelectorAll('header nav a');
-      const keys = ['navHome', 'navShowcase', 'navMenu', 'navCombos', 'navBook', 'navLoc'];
-      navLinks.forEach((a, i) => { if (keys[i]) a.textContent = t[keys[i]]; });
-
-      const staffSpan = document.querySelector('#open-staff-btn span.hidden');
-      if (staffSpan) staffSpan.textContent = t.staffBtn;
-      const billSpan = document.querySelector('#open-cart-btn span.hidden');
-      if (billSpan) billSpan.textContent = t.billBtn;
-
-      const searchEl = document.getElementById('menu-search');
-      if (searchEl) searchEl.placeholder = t.searchPh;
-
-      document.querySelectorAll('.cat-pill').forEach((btn) => {
-        const k = btn.dataset.cat;
-        if (k && t.cats[k]) btn.textContent = t.cats[k];
-      });
-
-      const accTitle = document.querySelector('#order-accepted-modal h3');
-      if (accTitle) accTitle.textContent = t.acceptTitle;
-
-      const placeLbl = document.getElementById('place-live-order-label');
-      if (placeLbl && !state.activeOrder && !state.staffUser) placeLbl.textContent = t.placeBtnDefault;
+      translateDomTree(currentLang);
     }
+
+    // Automatically translate dynamically rendered content (menu cards, cart, live orders, staff cards, popups)
+    const pfLangObserver = new MutationObserver(() => {
+      if (currentLang === 'hi' && !isTranslating) {
+        clearTimeout(window.__pfLangDebounce);
+        window.__pfLangDebounce = setTimeout(() => {
+          translateDomTree('hi');
+        }, 40);
+      }
+    });
+    pfLangObserver.observe(document.body, { childList: true, subtree: true });
 
     document.getElementById('lang-toggle-btn').addEventListener('click', () => {
       const next = currentLang === 'en' ? 'hi' : 'en';
       applyLanguage(next);
-      showToast(next === 'hi' ? 'भाषा हिंदी में बदल गई' : 'Language changed to English');
+      showToast(next === 'hi' ? 'पूरी वेबसाइट हिंदी में बदल गई' : 'Full website switched to English');
     });
 
     window.addEventListener('DOMContentLoaded', () => {
