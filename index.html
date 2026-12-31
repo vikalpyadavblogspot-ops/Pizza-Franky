@@ -292,6 +292,10 @@
           <span id="header-table-text">Table 1</span>
         </span>
 
+        <button id="lang-toggle-btn" type="button" title="Switch Language (English / हिंदी)" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-full text-xs sm:text-sm font-extrabold bg-white/10 hover:bg-white/20 border border-white/20 text-amber-300 transition-colors shrink-0">
+          <span id="lang-toggle-label">हिंदी</span>
+        </button>
+
         <button id="open-staff-btn" type="button" title="Owner & Employee Live Orders" class="relative inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs sm:text-sm font-bold bg-red-600/20 hover:bg-red-600/35 border border-red-500/40 text-red-200 transition-colors">
           <i data-lucide="bell-ring" class="w-4 h-4 text-amber-400"></i>
           <span class="hidden sm:inline">Staff</span>
@@ -1113,6 +1117,9 @@
           <button id="staff-tab-team" type="button" data-staff-tab="team" class="hidden staff-tab-btn px-4 py-2.5 rounded-t-xl text-sm font-bold text-zinc-300 hover:text-white bg-white/5 shrink-0 flex items-center gap-1.5">
             <i data-lucide="shield-check" class="w-4 h-4"></i> Team Access (<span id="staff-team-count">0</span>)
           </button>
+          <button id="staff-tab-menu" type="button" data-staff-tab="menu" class="hidden staff-tab-btn px-4 py-2.5 rounded-t-xl text-sm font-bold text-zinc-300 hover:text-white bg-white/5 shrink-0 flex items-center gap-1.5">
+            <i data-lucide="utensils" class="w-4 h-4"></i> Edit Menu (<span id="staff-menu-count">53</span>)
+          </button>
         </div>
 
         <!-- Orders Content -->
@@ -1143,6 +1150,50 @@
             <p class="text-xs text-zinc-400">Har Table ka alag QR scan karte hi customer ka Table No. automatically select ho jayega. General Menu QR kisi ko bhi bhej sakte hain.</p>
           </div>
           <div id="qr-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        </div>
+
+        <!-- Owner-Only Live Menu Card Editor Panel -->
+        <div id="staff-menu-panel" class="hidden flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+          <div class="rounded-2xl bg-zinc-900/90 border border-amber-400/35 p-4 sm:p-5 space-y-3.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 id="menu-editor-form-title" class="text-base sm:text-lg font-black text-white">➕ Add New Menu Item</h3>
+                <p class="text-xs text-zinc-400 mt-0.5">Save karte hi sabhi customers aur POS app mein live update ho jayega.</p>
+              </div>
+              <button id="menu-editor-cancel-btn" type="button" class="hidden px-3 py-1 rounded-lg bg-white/10 text-xs font-bold text-zinc-200">Cancel Edit</button>
+            </div>
+            <form id="menu-editor-form" class="space-y-2.5">
+              <div class="grid sm:grid-cols-2 gap-2.5">
+                <input id="me-name" type="text" required placeholder="Item Name (e.g. Paneer Roll)" class="px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/15 focus:border-amber-400 focus:outline-none text-sm font-bold text-white" />
+                <select id="me-cat" class="px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/15 focus:border-amber-400 focus:outline-none text-sm font-bold text-white">
+                  <option value="pizzas">Pizzas</option>
+                  <option value="combos">Combos</option>
+                  <option value="burgers">Burgers &amp; Snacks</option>
+                  <option value="momos">Momos</option>
+                  <option value="chinese">Chinese &amp; Pasta</option>
+                  <option value="drinks">Shakes &amp; Drinks</option>
+                </select>
+              </div>
+              <div class="grid sm:grid-cols-2 gap-2.5">
+                <input id="me-sub" type="text" placeholder="Group Label (e.g. Special Pizza / Burger)" class="px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/15 focus:border-amber-400 focus:outline-none text-sm text-white" />
+                <input id="me-variants" type="text" required placeholder="Price: 120 OR Small:100, Medium:180, Large:300" class="px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/15 focus:border-amber-400 focus:outline-none text-sm font-bold text-amber-300" />
+              </div>
+              <input id="me-desc" type="text" placeholder="Short description (optional)" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-white/15 focus:border-amber-400 focus:outline-none text-sm text-white" />
+              <div class="flex items-center gap-2 flex-wrap">
+                <button id="me-submit-btn" type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm">+ Add Item to Live Menu</button>
+                <button id="me-reset-default-btn" type="button" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-200 font-bold text-xs">Reset Default Menu</button>
+              </div>
+            </form>
+            <p class="text-[11px] text-zinc-400">Tip: Single price ke liye sirf <code class="text-amber-300">90</code> likhein, ya alag sizes ke liye <code class="text-amber-300">Half:60, Full:110</code> likhein.</p>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="text-xs font-extrabold uppercase tracking-wider text-zinc-400">Current Menu Items</h4>
+              <input id="me-search" type="text" placeholder="Search item to edit/delete..." class="px-3 py-1.5 rounded-xl bg-zinc-900 border border-white/15 text-xs text-white focus:border-amber-400 focus:outline-none" />
+            </div>
+            <div id="menu-editor-list" class="grid sm:grid-cols-2 gap-2.5"></div>
+          </div>
         </div>
 
         <!-- Owner-Only Team / Employee Management Panel -->
@@ -1220,7 +1271,7 @@
       }
     ];
 
-    const MENU_ITEMS = [
+    let MENU_ITEMS = [
       // SIMPLE VEG PIZZAS
       { id: 'sv-cheese', name: 'Cheese Pizza', cat: 'pizzas', sub: 'Simple Veg Pizza', desc: 'Classic melted Mozzarella cheese', variants: [{ label: 'Small', price: 100 }, { label: 'Medium', price: 180 }, { label: 'Large', price: 300 }] },
       { id: 'sv-onion', name: 'Onion Cheese Pizza', cat: 'pizzas', sub: 'Simple Veg Pizza', desc: 'Onion + Mozzarella cheese', variants: [{ label: 'Small', price: 100 }, { label: 'Medium', price: 180 }, { label: 'Large', price: 300 }] },
@@ -2412,6 +2463,8 @@
     let audioCtx = null;
     let ringLoopTimer = null;
     let ringStopSafetyTimer = null;
+    let ringingOrderId = null;
+    let ringingOrderType = 'new';
 
     function playLoudRingBurst(type = 'new') {
       try {
@@ -2468,6 +2521,7 @@
     function stopOrderRingtone() {
       if (ringLoopTimer) { clearInterval(ringLoopTimer); ringLoopTimer = null; }
       if (ringStopSafetyTimer) { clearTimeout(ringStopSafetyTimer); ringStopSafetyTimer = null; }
+      ringingOrderId = null;
     }
 
     async function sendBrowserNotification(title, body, tagKey = 'pf-order') {
@@ -2498,12 +2552,14 @@
       } catch (e) { /* ignored if browser blocks direct constructor */ }
     }
 
-    function showStaffAlertBanner(title, desc) {
+    function showStaffAlertBanner(title, desc, orderId = null, orderEvtType = 'new') {
       document.getElementById('staff-alert-title').textContent = title;
       document.getElementById('staff-alert-desc').textContent = desc;
       document.getElementById('staff-alert-banner').classList.remove('hidden');
-      const isEdit = title.toLowerCase().includes('edit') || title.toLowerCase().includes('add');
-      startOrderRingtone(isEdit ? 'edited' : 'new');
+      const isEdit = orderEvtType === 'edited' || orderEvtType === 'items_added' || title.toLowerCase().includes('edit') || title.toLowerCase().includes('add');
+      ringingOrderId = orderId;
+      ringingOrderType = isEdit ? 'edited' : 'new';
+      startOrderRingtone(ringingOrderType);
       sendBrowserNotification(title, desc, isEdit ? 'pf-edit' : 'pf-new');
     }
 
@@ -2631,13 +2687,19 @@
       const setupBox = document.getElementById('owner-setup-box');
       const lockedBox = document.getElementById('staff-locked-login-box');
       const teamTab = document.getElementById('staff-tab-team');
+      const menuTab = document.getElementById('staff-tab-menu');
 
       if (state.staffUser && !isLoading) {
         loginView.classList.add('hidden');
         dashView.classList.remove('hidden');
         document.getElementById('staff-user-name').textContent = `${state.staffUser.name} (${state.staffUser.role})`;
-        if (state.staffUser.role === 'Owner') teamTab.classList.remove('hidden');
-        else teamTab.classList.add('hidden');
+        if (state.staffUser.role === 'Owner') {
+          teamTab.classList.remove('hidden');
+          menuTab.classList.remove('hidden');
+        } else {
+          teamTab.classList.add('hidden');
+          menuTab.classList.add('hidden');
+        }
         updateNotifButtonUI();
         return;
       }
@@ -2770,15 +2832,20 @@
       const ordersPanel = document.getElementById('staff-orders-panel');
       const qrPanel = document.getElementById('staff-qr-panel');
       const teamPanel = document.getElementById('staff-team-panel');
+      const menuPanel = document.getElementById('staff-menu-panel');
       ordersPanel.classList.add('hidden');
       qrPanel.classList.add('hidden');
       teamPanel.classList.add('hidden');
+      menuPanel.classList.add('hidden');
       if (tab === 'qr') {
         qrPanel.classList.remove('hidden');
         initQRBaseUrlAndRender();
       } else if (tab === 'team') {
         teamPanel.classList.remove('hidden');
         renderTeamMembers();
+      } else if (tab === 'menu') {
+        menuPanel.classList.remove('hidden');
+        renderMenuEditorList();
       } else {
         ordersPanel.classList.remove('hidden');
         renderStaffOrders();
@@ -2897,15 +2964,44 @@
               const titlePrefix = ord.lastEvent === 'staff_order' ? '👨‍🍳 Staff Order' : '🔔 New Order';
               showStaffAlertBanner(
                 `${titlePrefix} — ${ord.table}`,
-                `#${ord.id} (${ord.placedBy || ord.customerName || 'Guest'}) • ${(ord.items || []).length} items • ₹${ord.total}`
+                `#${ord.id} (${ord.placedBy || ord.customerName || 'Guest'}) • ${(ord.items || []).length} items • ₹${ord.total}`,
+                ord.id,
+                ord.lastEvent === 'staff_order' ? 'staff_order' : 'new'
               );
             } else if (prevVer && prevVer !== ver && (ord.lastEvent === 'edited' || ord.lastEvent === 'items_added')) {
               const evtLabel = ord.lastEvent === 'items_added' ? '➕ Items Added' : '✏️ Order Edited';
               showStaffAlertBanner(
                 `${evtLabel} — ${ord.table}`,
-                `#${ord.id}: ${ord.editNote || 'Order updated'} • New Total ₹${ord.total}`
+                `#${ord.id}: ${ord.editNote || 'Order updated'} • New Total ₹${ord.total}`,
+                ord.id,
+                ord.lastEvent
               );
             }
+          }
+        }
+
+        // AUTO-STOP RINGTONE ON ALL OTHER DEVICES WHEN ORDER IS ACCEPTED OR COMPLETED!
+        if (ringLoopTimer) {
+          const pendingNow = orders.filter((o) => o && o.status === 'pending');
+          if (ringingOrderId) {
+            const matchedOrd = orders.find((o) => o && o.id === ringingOrderId);
+            const resolvedByOther = matchedOrd && (
+              (ringingOrderType === 'new' && matchedOrd.status !== 'pending') ||
+              matchedOrd.status === 'completed' ||
+              !matchedOrd
+            );
+            if (resolvedByOther) {
+              const who = matchedOrd ? (matchedOrd.acceptedBy || 'Another Staff') : 'Staff';
+              const oid = ringingOrderId;
+              stopOrderRingtone();
+              document.getElementById('staff-alert-banner').classList.add('hidden');
+              if (matchedOrd && matchedOrd.status === 'accepted') {
+                showToast(`✅ #${oid} accepted by ${who} — ring stopped`);
+              }
+            }
+          } else if (pendingNow.length === 0) {
+            stopOrderRingtone();
+            document.getElementById('staff-alert-banner').classList.add('hidden');
           }
         }
 
@@ -3172,18 +3268,267 @@
       setInterval(() => {
         pollCustomerActiveOrder();
         if (state.staffUser) fetchStaffOrders();
-      }, 3000);
+      }, 2000);
+      setInterval(() => {
+        fetchLiveMenuFromCloud(true);
+      }, 10000);
       if (state.activeOrder) pollCustomerActiveOrder();
       if (state.staffUser) fetchStaffOrders();
     }
+
+
+    // =========================================================
+    // 10. ADMIN LIVE MENU EDITOR (FIREBASE SYNC)
+    // =========================================================
+    const DEFAULT_MENU_BACKUP = JSON.parse(JSON.stringify(MENU_ITEMS));
+    let editingMenuItemId = null;
+
+    function parseVariantsInput(raw) {
+      const text = String(raw || '').trim();
+      if (!text) return [{ label: 'Regular', price: 100 }];
+      if (/^\d+(\.\d+)?$/.test(text)) {
+        return [{ label: 'Regular', price: Math.round(Number(text)) }];
+      }
+      const parts = text.split(',').map((p) => p.trim()).filter(Boolean);
+      const out = [];
+      parts.forEach((p) => {
+        if (p.includes(':')) {
+          const [lbl, pr] = p.split(':');
+          const priceNum = Math.round(Number(String(pr).replace(/[^\d.]/g, '')) || 0);
+          if (lbl.trim() && priceNum > 0) out.push({ label: lbl.trim(), price: priceNum });
+        } else {
+          const priceNum = Math.round(Number(p.replace(/[^\d.]/g, '')) || 0);
+          if (priceNum > 0) out.push({ label: 'Regular', price: priceNum });
+        }
+      });
+      return out.length ? out : [{ label: 'Regular', price: 100 }];
+    }
+
+    function variantsToInputText(variants) {
+      if (!Array.isArray(variants) || variants.length === 0) return '100';
+      if (variants.length === 1 && variants[0].label === 'Regular') return String(variants[0].price);
+      return variants.map((v) => `${v.label}:${v.price}`).join(', ');
+    }
+
+    async function saveLiveMenuToCloud(items) {
+      MENU_ITEMS = items;
+      try { localStorage.setItem('pizza_franky_menu_v2', JSON.stringify(items)); } catch (e) {}
+      document.getElementById('staff-menu-count').textContent = items.length;
+      renderMenu(false);
+      renderMenuEditorList();
+      try {
+        await fetch(`${FIREBASE_DB_URL}/pizza_franky_menu.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items, updatedAt: Date.now() })
+        });
+      } catch (e) {}
+    }
+
+    async function fetchLiveMenuFromCloud(silent = true) {
+      try {
+        const res = await fetch(`${FIREBASE_DB_URL}/pizza_franky_menu.json`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && Array.isArray(data.items) && data.items.length > 0) {
+          const prevStr = JSON.stringify(MENU_ITEMS);
+          const nextStr = JSON.stringify(data.items);
+          if (prevStr !== nextStr) {
+            MENU_ITEMS = data.items;
+            try { localStorage.setItem('pizza_franky_menu_v2', nextStr); } catch (e) {}
+            const cnt = document.getElementById('staff-menu-count');
+            if (cnt) cnt.textContent = MENU_ITEMS.length;
+            renderMenu(false);
+            if (document.getElementById('staff-menu-panel') && !document.getElementById('staff-menu-panel').classList.contains('hidden')) {
+              renderMenuEditorList();
+            }
+            if (!silent) showToast('Live menu updated!');
+          }
+        }
+      } catch (e) {}
+    }
+
+    function renderMenuEditorList() {
+      const list = document.getElementById('menu-editor-list');
+      if (!list) return;
+      const cnt = document.getElementById('staff-menu-count');
+      if (cnt) cnt.textContent = MENU_ITEMS.length;
+      const q = (document.getElementById('me-search').value || '').trim().toLowerCase();
+      const filtered = MENU_ITEMS.filter((it) => !q || it.name.toLowerCase().includes(q) || (it.sub || '').toLowerCase().includes(q));
+      list.innerHTML = filtered.map((it) => `
+        <div class="rounded-2xl bg-zinc-900/90 border border-white/15 p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-sm font-black text-white truncate">${it.name}</p>
+            <p class="text-[11px] text-zinc-400 truncate">${it.sub || it.cat} • ${it.variants.map((v) => `${v.label} ₹${v.price}`).join(' / ')}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-me-edit="${it.id}" class="px-2.5 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 text-amber-300 text-xs font-extrabold">Edit</button>
+            <button type="button" data-me-del="${it.id}" class="px-2.5 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-red-300 text-xs font-extrabold">Del</button>
+          </div>
+        </div>`).join('');
+    }
+
+    function resetMenuEditorForm() {
+      editingMenuItemId = null;
+      document.getElementById('menu-editor-form-title').textContent = '➕ Add New Menu Item';
+      document.getElementById('me-submit-btn').textContent = '+ Add Item to Live Menu';
+      document.getElementById('menu-editor-cancel-btn').classList.add('hidden');
+      document.getElementById('me-name').value = '';
+      document.getElementById('me-sub').value = '';
+      document.getElementById('me-variants').value = '';
+      document.getElementById('me-desc').value = '';
+    }
+
+    document.getElementById('menu-editor-cancel-btn').addEventListener('click', resetMenuEditorForm);
+    document.getElementById('me-search').addEventListener('input', renderMenuEditorList);
+
+    document.getElementById('menu-editor-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.staffUser || state.staffUser.role !== 'Owner') return;
+      const name = document.getElementById('me-name').value.trim();
+      const cat = document.getElementById('me-cat').value;
+      const sub = document.getElementById('me-sub').value.trim() || cat.charAt(0).toUpperCase() + cat.slice(1);
+      const variants = parseVariantsInput(document.getElementById('me-variants').value);
+      const desc = document.getElementById('me-desc').value.trim() || 'Freshly prepared pure veg item';
+      if (!name) return;
+
+      const updated = JSON.parse(JSON.stringify(MENU_ITEMS));
+      if (editingMenuItemId) {
+        const idx = updated.findIndex((x) => x.id === editingMenuItemId);
+        if (idx !== -1) {
+          updated[idx] = { ...updated[idx], name, cat, sub, desc, variants };
+        }
+        await saveLiveMenuToCloud(updated);
+        showToast(`Updated "${name}" on live menu!`);
+      } else {
+        const newId = 'custom-' + Date.now();
+        updated.unshift({ id: newId, name, cat, sub, desc, variants });
+        await saveLiveMenuToCloud(updated);
+        showToast(`Added "${name}" to live menu!`);
+      }
+      resetMenuEditorForm();
+    });
+
+    document.getElementById('menu-editor-list').addEventListener('click', async (e) => {
+      if (!state.staffUser || state.staffUser.role !== 'Owner') return;
+      const editBtn = e.target.closest('button[data-me-edit]');
+      const delBtn = e.target.closest('button[data-me-del]');
+      if (editBtn) {
+        const item = MENU_ITEMS.find((x) => x.id === editBtn.dataset.meEdit);
+        if (!item) return;
+        editingMenuItemId = item.id;
+        document.getElementById('menu-editor-form-title').textContent = `✏️ Edit Item: ${item.name}`;
+        document.getElementById('me-submit-btn').textContent = 'Save Item Changes';
+        document.getElementById('menu-editor-cancel-btn').classList.remove('hidden');
+        document.getElementById('me-name').value = item.name;
+        document.getElementById('me-cat').value = item.cat;
+        document.getElementById('me-sub').value = item.sub || '';
+        document.getElementById('me-variants').value = variantsToInputText(item.variants);
+        document.getElementById('me-desc').value = item.desc || '';
+        document.getElementById('staff-menu-panel').scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (delBtn) {
+        const item = MENU_ITEMS.find((x) => x.id === delBtn.dataset.meDel);
+        if (!item) return;
+        const filtered = MENU_ITEMS.filter((x) => x.id !== item.id);
+        await saveLiveMenuToCloud(filtered);
+        showToast(`Removed "${item.name}" from live menu!`);
+      }
+    });
+
+    document.getElementById('me-reset-default-btn').addEventListener('click', async () => {
+      if (!state.staffUser || state.staffUser.role !== 'Owner') return;
+      await saveLiveMenuToCloud(JSON.parse(JSON.stringify(DEFAULT_MENU_BACKUP)));
+      showToast('Menu reset to default 53 items!');
+    });
+
+    // =========================================================
+    // 11. ENGLISH / HINDI (हिंदी) LANGUAGE SWITCHER
+    // =========================================================
+    let currentLang = 'en';
+    try { currentLang = localStorage.getItem('pf_lang') || 'en'; } catch (e) {}
+
+    const I18N_MAP = {
+      en: {
+        navHome: 'Home', navShowcase: 'Showcase', navMenu: 'Menu', navCombos: 'Combos', navBook: 'Book Table', navLoc: 'Location',
+        toggleLabel: 'हिंदी',
+        staffBtn: 'Staff',
+        billBtn: 'Bill',
+        searchPh: 'Search pizza, burger, momos, paneer, shake...',
+        cats: { all: 'All Items', pizzas: 'Pizzas', combos: 'Combos', burgers: 'Burgers & Snacks', momos: 'Momos', chinese: 'Chinese & Pasta', drinks: 'Shakes & Drinks' },
+        menuCountPrefix: 'Showing',
+        placeBtnDefault: 'Place Live Order (Send to Kitchen)',
+        waOrderBtn: 'Order via WhatsApp (8953525665)',
+        bookHeading: 'Reserve Your Table',
+        acceptTitle: 'Order Accepted! 🎉'
+      },
+      hi: {
+        navHome: 'होम', navShowcase: 'गैलरी', navMenu: 'मेनू', navCombos: 'कॉम्बो', navBook: 'टेबल बुक', navLoc: 'पता',
+        toggleLabel: 'EN',
+        staffBtn: 'स्टाफ',
+        billBtn: 'बिल',
+        searchPh: 'पिज़्ज़ा, बर्गर, मोमोज़, पनीर, शेक खोजें...',
+        cats: { all: 'सभी आइटम', pizzas: 'पिज़्ज़ा', combos: 'कॉम्बो', burgers: 'बर्गर और स्नैक्स', momos: 'मोमोज़', chinese: 'चाइनीज़ और पास्ता', drinks: 'शेक और ड्रिंक्स' },
+        menuCountPrefix: 'दिख रहे हैं',
+        placeBtnDefault: 'लाइव ऑर्डर भेजें (किचन को)',
+        waOrderBtn: 'WhatsApp पर ऑर्डर करें (8953525665)',
+        bookHeading: 'अपनी टेबल बुक करें',
+        acceptTitle: 'ऑर्डर स्वीकार हो गया! 🎉'
+      }
+    };
+
+    function applyLanguage(lang) {
+      currentLang = lang === 'hi' ? 'hi' : 'en';
+      try { localStorage.setItem('pf_lang', currentLang); } catch (e) {}
+      const t = I18N_MAP[currentLang];
+      const lbl = document.getElementById('lang-toggle-label');
+      if (lbl) lbl.textContent = t.toggleLabel;
+
+      const navLinks = document.querySelectorAll('header nav a');
+      const keys = ['navHome', 'navShowcase', 'navMenu', 'navCombos', 'navBook', 'navLoc'];
+      navLinks.forEach((a, i) => { if (keys[i]) a.textContent = t[keys[i]]; });
+
+      const staffSpan = document.querySelector('#open-staff-btn span.hidden');
+      if (staffSpan) staffSpan.textContent = t.staffBtn;
+      const billSpan = document.querySelector('#open-cart-btn span.hidden');
+      if (billSpan) billSpan.textContent = t.billBtn;
+
+      const searchEl = document.getElementById('menu-search');
+      if (searchEl) searchEl.placeholder = t.searchPh;
+
+      document.querySelectorAll('.cat-pill').forEach((btn) => {
+        const k = btn.dataset.cat;
+        if (k && t.cats[k]) btn.textContent = t.cats[k];
+      });
+
+      const accTitle = document.querySelector('#order-accepted-modal h3');
+      if (accTitle) accTitle.textContent = t.acceptTitle;
+
+      const placeLbl = document.getElementById('place-live-order-label');
+      if (placeLbl && !state.activeOrder && !state.staffUser) placeLbl.textContent = t.placeBtnDefault;
+    }
+
+    document.getElementById('lang-toggle-btn').addEventListener('click', () => {
+      const next = currentLang === 'en' ? 'hi' : 'en';
+      applyLanguage(next);
+      showToast(next === 'hi' ? 'भाषा हिंदी में बदल गई' : 'Language changed to English');
+    });
 
     window.addEventListener('DOMContentLoaded', () => {
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
       }
+      try {
+        const cachedMenu = localStorage.getItem('pizza_franky_menu_v2');
+        if (cachedMenu) {
+          const parsed = JSON.parse(cachedMenu);
+          if (Array.isArray(parsed) && parsed.length > 0) MENU_ITEMS = parsed;
+        }
+      } catch (e) {}
+      applyLanguage(currentLang);
       renderMenu(true);
       renderAllCartUI();
       initUrlParamsAndPolling();
+      fetchLiveMenuFromCloud(true);
       initEmberCanvas();
       initScrollReveal();
       initCountUp();
