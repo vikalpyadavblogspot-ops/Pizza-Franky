@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pizza-franky-v3';
+const CACHE_NAME = 'pizza-franky-v4';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
